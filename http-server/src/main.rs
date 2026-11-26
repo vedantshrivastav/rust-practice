@@ -1,3 +1,4 @@
+use std::fs;
 use std::io::Write;
 use std::io::{BufRead, BufReader};
 use std::net::{TcpListener, TcpStream};
@@ -9,15 +10,19 @@ fn main() {
 
     for stream in listener.incoming() {
         let mut stream = stream.unwrap();
-        let mut temp_vec = handle_connection(&mut stream);
-        //iterate on only the first line
+        let temp_vec = handle_connection(&mut stream);
+
         if let Some(request_line) = temp_vec.first() {
             if let Some((method, path)) = parse_request(request_line) {
-                match (method, path) {
-                    ("GET", "/") => send_response(&mut stream, "200 OK", "<h1>Home</h1>"),
-                    ("GET", "/hello") => send_response(&mut stream, "200 OK", "<h1>Hello!</h1>"),
-                    _ => send_response(&mut stream, "404 NOT FOUND", "<h1>Page not found</h1>"),
-                }
+                let (status, filename) = match (method, path) {
+                    ("GET", "/") => ("200 OK", "index.html"),
+                    ("GET", "/hello") => ("200 OK", "hello.html"),
+                    _ => ("404 NOT FOUND", "404.html"),
+                };
+                let body = fs::read_to_string(filename).unwrap();
+                send_response(&mut stream, status, &body);
+            } else {
+                send_response(&mut stream, "400 BAD REQUEST", "<h1>Bad request</h1>");
             }
         }
     }
